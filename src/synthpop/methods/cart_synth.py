@@ -504,6 +504,10 @@ class CartMethod(base_synth.BaseSynthMethod):
 
         self._validate_no_datetime(X, y)
 
+        if not y.isna().all():
+            for _, column in X.items():
+                utils._warn_on_integer_precision_loss(column)
+
         self.feature_names_in_ = list(X.columns)
         self.n_features_in_ = X.shape[1]
         self.target_name_ = y.name

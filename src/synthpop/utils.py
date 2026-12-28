@@ -145,6 +145,44 @@ def _to_standardised_array_dict(X) -> Dict[str, npt.NDArray]:
     return {key: _standardise_array_dtypes(value) for key, value in data.items()}
 
 
+def _warn_on_integer_precision_loss(x: pd.Series) -> None:
+    """Warn when integer predictor values lose precision in float32."""
+    if not pd.api.types.is_integer_dtype(x.dtype):
+        return
+
+    dtype = getattr(x.dtype, "numpy_dtype", x.dtype)
+    values = x.dropna().to_numpy(dtype=dtype)
+
+    if values.size == 0:
+        return
+
+    # All integers in this range are exactly representable in float32.
+    if (
+        int(values.min()) >= -(2**24)
+        and int(values.max()) <= 2**24
+    ):
+        return
+
+    converted = values.astype(np.float32)
+
+    # Guard against overflow when converting back to the original dtype.
+    upper_bound = np.float32(
+        int(np.iinfo(values.dtype).max) + 1
+    )
+
+    if (
+        np.any(converted >= upper_bound)
+        or np.any(converted.astype(values.dtype) != values)
+    ):
+        warnings.warn(
+            f"Integer predictor {x.name!r} contains values that cannot "
+            "be represented exactly as float32 and may lose precision "
+            "during CART fitting.",
+            UserWarning,
+            stacklevel=2,
+        )
+
+
 def _warn_on_rare_category(x: npt.NDArray, rare_threshold: int, name: str | None) -> None:
 
     if x.shape[0] < 10:
